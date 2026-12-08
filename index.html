@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="unitykit-compatible" content="true">
+  <meta name="game-title" content="TAMASHIKA">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>TAMASHIKA</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0510; color: #fff; font-family: 'Courier New', monospace; overflow: hidden; }
+    #unity-container { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #unity-canvas { width: 100%; height: 100%; display: block; }
+    #tamashika-loading { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0a0510; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; transition: opacity 0.5s, visibility 0.5s; }
+    #tamashika-loading.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    #tamashika-loading .title { color: #ffcc33; font-size: 48px; letter-spacing: 8px; text-shadow: 0 0 20px #ffcc33; animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    #loading-bar { width: 300px; height: 4px; background: #222; border-radius: 2px; margin-top: 20px; overflow: hidden; box-shadow: inset 0 0 10px #000; }
+    #loading-progress { width: 0%; height: 100%; background: linear-gradient(90deg, #ffcc33, #ff8800); border-radius: 2px; transition: width 0.3s ease-out; box-shadow: 0 0 10px #ffcc33; }
+    #loading-text { color: #666; margin-top: 10px; font-size: 14px; min-height: 20px; }
+    #loading-filecount { color: #ffcc33; margin-top: 5px; font-size: 12px; font-family: monospace; min-height: 18px; }
+    #unity-warning { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(20, 10, 30, 0.9); padding: 15px 25px; border-radius: 8px; border: 1px solid #444; text-align: center; z-index: 100; display: none; }
+    #unity-warning.show { display: block; }
+    .footer { position: fixed; bottom: 10px; right: 10px; color: #444; font-size: 11px; opacity: 0.5; }
+    @media (prefers-color-scheme: light) { body { background: #1a1020; } }
+  </style>
+</head>
+<body>
+  <div id="tamashika-loading">
+    <div class="title">TAMASHIKA</div>
+    <div id="loading-bar"><div id="loading-progress"></div></div>
+    <div id="loading-text">Initializing...</div>
+    <div id="loading-filecount">Loading file 0/4</div>
+  </div>
+
+  <div id="unity-warning">
+    <p>Your browser does not support WebGL 2.0 or it is disabled.</p>
+    <p>Please update your browser or enable WebGL in settings.</p>
+  </div>
+
+  <div id="unity-container">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+  </div>
+
+  <div class="footer">TAMASHIKA v1.0 | WebGL Port</div>
+
+  <script>
+    var buildUrl = "Build";
+    var loaderUrl = buildUrl + "/TAMASHIKA.loader.js";
+    var config = {
+      dataUrl: buildUrl + "/TAMASHIKA.data",
+      frameworkUrl: buildUrl + "/TAMASHIKA.framework.js",
+      codeUrl: buildUrl + "/TAMASHIKA.wasm",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "TAMASHIKA",
+      productName: "TAMASHIKA",
+      productVersion: "1.0",
+      showBanner: false,
+    };
+
+    var loadingBar = document.getElementById("loading-progress");
+    var loadingText = document.getElementById("loading-text");
+    var loadingFileCount = document.getElementById("loading-filecount");
+    var loadingScreen = document.getElementById("tamashika-loading");
+
+    // Track file loading progress - 4 main files: loader, framework, wasm, data
+    var totalFiles = 4;
+    var loadedFiles = 0;
+    var fileNames = ["loader.js", "framework.js", "wasm", "data"];
+
+    var script = document.createElement("script");
+    script.src = loaderUrl;
+    script.onload = function() {
+      loadedFiles = 1;
+      updateFileCount("framework.js");
+      createUnityInstance(document.getElementById("unity-canvas"), config, function(progress) {
+        loadingBar.style.width = (progress * 100) + "%";
+
+        // Update file count based on progress
+        if (progress < 0.25) {
+          updateFileCount("framework.js");
+        } else if (progress < 0.5) {
+          updateFileCount("wasm");
+        } else if (progress < 0.75) {
+          updateFileCount("data");
+        } else {
+          updateFileCount("complete");
+        }
+
+        if (progress < 0.3) loadingText.textContent = "Loading assets...";
+        else if (progress < 0.6) loadingText.textContent = "Compiling shaders...";
+        else if (progress < 0.9) loadingText.textContent = "Preparing game...";
+        else loadingText.textContent = "Almost ready...";
+      }).then(function(unityInstance) {
+        loadingScreen.classList.add("hidden");
+        setTimeout(function() { loadingScreen.style.display = "none"; }, 500);
+
+        // Expose for UnityKit
+        window.unityInstance = unityInstance;
+        window.gameTitle = "TAMASHIKA";
+      }).catch(function(message) {
+        console.error(message);
+        document.getElementById("unity-warning").classList.add("show");
+        loadingText.textContent = "Error: " + message;
+        loadingText.style.color = "#ff4444";
+      });
+    };
+
+    function updateFileCount(currentFile) {
+      var idx = fileNames.indexOf(currentFile);
+      if (idx >= 0) {
+        loadedFiles = idx + 1;
+      } else if (currentFile === "complete") {
+        loadedFiles = totalFiles;
+      }
+      loadingFileCount.textContent = "Loading file " + loadedFiles + "/" + totalFiles + " (" + currentFile + ")";
+    }
+
+    document.body.appendChild(script);
+
+    // Handle fullscreen
+    document.addEventListener("click", function() {
+      var canvas = document.getElementById("unity-canvas");
+      if (canvas.requestFullscreen && !document.fullscreenElement) {
+        canvas.requestFullscreen().catch(function() {});
+      }
+    });
+
+    // Resume AudioContext on user interaction
+    document.addEventListener("click", function resumeAudio() {
+      if (window.unityInstance && window.unityInstance.Module && window.unityInstance.Module.audioContext) {
+        var ctx = window.unityInstance.Module.audioContext;
+        if (ctx.state === "suspended") ctx.resume();
+      }
+      document.removeEventListener("click", resumeAudio);
+    }, { once: true });
+  </script>
+</body>
+</html>

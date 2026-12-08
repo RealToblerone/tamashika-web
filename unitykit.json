@@ -1,0 +1,20 @@
+{
+  "name": "TAMASHIKA",
+  "version": "1.0.0",
+  "description": "TAMASHIKA - WebGL Port",
+  "author": "Original MonoGame port by Toby",
+  "unityVersion": "2022.3.45f1",
+  "buildDate": "2026-12-08",
+  "buildPath": "Build",
+  "templatePath": "TemplateData",
+  "indexFile": "index.html",
+  "memorySize": 1073741824,
+  "compression": "gzip",
+  "features": [
+    "webgl2",
+    "wasm",
+    "audio",
+    "gamepad",
+    "fullscreen"
+  ]
+}
